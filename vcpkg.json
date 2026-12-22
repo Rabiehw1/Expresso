@@ -1,0 +1,79 @@
+{
+  "name": "cemu",
+  "version-string": "1.0",
+  "builtin-baseline": "f116e96adc14724101579838bd227b6ebb766d4a",
+  "dependencies": [
+    "pugixml",
+    "zlib",
+    "zstd",
+    {
+      "name": "libzip",
+      "default-features": false
+    },
+    "rapidjson",
+    {
+      "name": "sdl3",
+      "default-features": false,
+      "features": ["libusb"]
+    },
+    "boost-tokenizer",
+    "boost-container",
+    "boost-program-options",
+    "boost-nowide",
+    "boost-algorithm",
+    "boost-optional",
+    "boost-signals2",
+    "boost-ptr-container",
+    "boost-static-string",
+    "boost-random",
+    {
+      "name": "fmt",
+      "version>=": "12.1.0"
+    },
+    "libpng",
+    "glm",
+    {
+      "name": "glslang",
+      "default-features": false
+    },
+    "zstd",
+    {
+      "name": "wxwidgets",
+      "default-features": false,
+      "features": [
+        "debug-support"
+      ]
+    },
+    "openssl",
+    {
+      "name": "curl",
+      "default-features": false,
+      "features": [
+        "openssl"
+      ]
+    },
+    {
+      "name": "dbus",
+      "default-features": false,
+      "platform": "linux"
+    },
+    {
+      "name": "tiff",
+      "default-features": false,
+      "features": [
+        "zip"
+      ]
+    },
+    "libusb"
+  ],
+  "overrides": [
+    {
+      "name": "glslang",
+      "version": "15.1.0"
+    },
+    {
+      "name": "wxwidgets",
+      "version": "3.3.3"
+    }
+  ]
+}
