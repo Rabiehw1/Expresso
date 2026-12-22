@@ -1,0 +1,209 @@
+name: Espresso release
+
+# Every push to main is a release, tagged v<series>.<n> (series in .github/release-series), with the
+# manifest.json Arcadia reads. Pushes to other branches build and test the same package without publishing.
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: espresso-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  VCPKG_ROOT: "${{ github.workspace }}/dependencies/vcpkg"
+  VCPKG_BINARY_SOURCES: "clear;nuget,GitHub,readwrite"
+  VCPKG_FORCE_DOWNLOADED_BINARIES: true
+  CEMU_COMMIT: cf79c58637cdac3b136f975d8141a925cd706095
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      tag: ${{ steps.next.outputs.tag }}
+      major: ${{ steps.next.outputs.major }}
+      minor: ${{ steps.next.outputs.minor }}
+      patch: ${{ steps.next.outputs.patch }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Next version
+        id: next
+        shell: bash
+        run: |
+          set -euo pipefail
+          series=$(tr -d ' \r\n' < .github/release-series)
+          [[ "$series" =~ ^[0-9]+\.[0-9]+$ ]] || { echo "bad release series '$series'"; exit 1; }
+          git fetch --tags --force --quiet
+          last=$(git tag --list "v${series}.*" | sed -n "s/^v${series//./\\.}\.\([0-9]\+\)$/\1/p" | sort -n | tail -1)
+          n=$(( ${last:-0} + 1 ))
+          echo "version=${series}.${n}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${series}.${n}" >> "$GITHUB_OUTPUT"
+          echo "major=${series%%.*}" >> "$GITHUB_OUTPUT"
+          echo "minor=${series#*.}" >> "$GITHUB_OUTPUT"
+          echo "patch=${n}" >> "$GITHUB_OUTPUT"
+          echo "Next release: v${series}.${n}"
+
+  # The brief's first check: no key removed from Cemu appears anywhere in this repository's history.
+  keys:
+    name: No Nintendo keys in the history
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Fetch Cemu at the imported commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q "$RUNNER_TEMP/cemu"
+          git -C "$RUNNER_TEMP/cemu" fetch -q --depth 1 https://github.com/cemu-project/Cemu.git "$CEMU_COMMIT"
+          git -C "$RUNNER_TEMP/cemu" checkout -q FETCH_HEAD
+      - name: Search every object in the history
+        run: python3 tools/check_no_keys.py "$RUNNER_TEMP/cemu"
+
+  catalogue:
+    name: Settings catalogue
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check the catalogue matches the game menu's settings
+        run: python3 tools/list_settings.py --check
+
+  windows:
+    name: Windows x64
+    needs: [version, keys]
+    runs-on: windows-2022
+    timeout-minutes: 240
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      package: ${{ steps.package.outputs.name }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Setup cmake
+        uses: jwlawson/actions-setup-cmake@v2
+        with:
+          cmake-version: "3.29.0"
+
+      - name: Bootstrap vcpkg
+        run: ./dependencies/vcpkg/bootstrap-vcpkg.bat
+
+      # vcpkg keeps built dependencies as packages in this repository's own package feed.
+      - name: Setup NuGet credentials for vcpkg
+        shell: bash
+        run: |
+          `./dependencies/vcpkg/vcpkg.exe fetch nuget | tail -n 1` \
+            sources add \
+            -source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" \
+            -storepasswordincleartext -name "GitHub" \
+            -username "${{ github.repository_owner }}" -password "${{ secrets.GITHUB_TOKEN }}"
+          `./dependencies/vcpkg/vcpkg.exe fetch nuget | tail -n 1` \
+            setapikey "${{ secrets.GITHUB_TOKEN }}" \
+            -source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json"
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=release -DVCPKG_INSTALL_OPTIONS="--clean-after-build" `
+            -DEMULATOR_VERSION_MAJOR=${{ needs.version.outputs.major }} `
+            -DEMULATOR_VERSION_MINOR=${{ needs.version.outputs.minor }} `
+            -DEMULATOR_VERSION_PATCH=${{ needs.version.outputs.patch }} `
+            "-DCMAKE_EXE_LINKER_FLAGS_RELEASE=/INCREMENTAL:NO /PDBALTPATH:espresso.pdb"
+
+      - name: Build
+        run: cmake --build build --config release
+
+      # Espresso prints its settings catalogue with no game and no window; Arcadia copies it.
+      - name: Start-up test on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Test-Path bin/espresso.exe)) { throw 'bin/espresso.exe is missing' }
+          $p = Start-Process -FilePath bin/espresso.exe -ArgumentList '--list-settings' -RedirectStandardOutput catalogue.json -NoNewWindow -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "espresso --list-settings exited with $($p.ExitCode)" }
+          $rows = Get-Content catalogue.json -Raw | ConvertFrom-Json
+          if ($rows.Count -lt 60) { throw "Only $($rows.Count) settings in the catalogue" }
+          foreach ($want in 'content.fullscreen', 'content/Graphic.api', 'content/Audio.TVVolume', 'content.GamePadScreen') {
+            if (-not ($rows | Where-Object { "$($_.section).$($_.key)" -eq $want })) { throw "$want is missing from the catalogue" }
+          }
+          Write-Host "$($rows.Count) settings"
+          $expected = Get-Content resources/settings-catalogue.json -Raw | ConvertFrom-Json
+          if ($expected.Count -ne $rows.Count) { throw "The packaged catalogue has $($expected.Count) settings, the program $($rows.Count)" }
+
+      - name: Package
+        id: package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = "espresso-${{ needs.version.outputs.version }}-windows-x86_64"
+          $dir = "package/$name"
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          Copy-Item bin/espresso.exe $dir
+          # resources only: the game profiles in bin/gameProfiles are reference material and are not shipped
+          Copy-Item -Recurse bin/resources "$dir/resources"
+          Copy-Item resources/settings-catalogue.json "$dir/resources/settings-catalogue.json"
+          Copy-Item LICENSE.txt "$dir/LICENSE.txt"
+          Copy-Item README.md "$dir/README.md"
+          Copy-Item -Recurse licences "$dir/licences"
+          if (Test-Path "$dir/gameProfiles") { throw 'Game profiles must not be packaged' }
+          Compress-Archive -Path "$dir/*" -DestinationPath "$name.zip"
+          "name=$name.zip" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: espresso-windows-x86_64
+          path: ${{ steps.package.outputs.name }}
+
+  release:
+    name: Publish
+    needs: [version, keys, catalogue, windows]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: espresso-windows-x86_64
+          path: dist
+      - name: Write the manifest
+        shell: bash
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
+          ZIP: ${{ needs.windows.outputs.package }}
+        run: |
+          set -euo pipefail
+          size=$(stat -c %s "dist/$ZIP")
+          sha=$(sha256sum "dist/$ZIP" | cut -d' ' -f1)
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
+          jq -n --arg version "$VERSION" --arg tag "$TAG" --arg commit "$GITHUB_SHA" \
+            --arg published "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg release_url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" \
+            --arg name "$ZIP" --arg url "$base/$ZIP" --argjson size "$size" --arg sha256 "$sha" \
+            '{schema: 1, name: "Espresso", console: "wiiu", version: $version, tag: $tag, commit: $commit,
+              published: $published, release_url: $release_url,
+              assets: {"windows-x86_64": {name: $name, url: $url, size: $size, sha256: $sha256}}}' > dist/manifest.json
+          cat dist/manifest.json
+      - name: Publish the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          ZIP: ${{ needs.windows.outputs.package }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" "dist/$ZIP" dist/manifest.json --target "$GITHUB_SHA" \
+            --title "Espresso $TAG" --notes "Espresso $TAG for Windows. Arcadia installs and updates it from this release. Espresso is built from Cemu (MPL-2.0); the source of every change is in this repository."
