@@ -1983,7 +1983,7 @@ void RPLLoader_AddDependency(std::string_view name, bool isMainExecutable)
 			isBlacklisted = true;
 	}
 	if (isBlacklisted)
-		cemuLog_log(LogType::Force, "Game tried to load {}.rpl from cafeLibs/ but the necessary MLC data files are not present. Using Cemu's implementation instead", moduleName);
+		cemuLog_log(LogType::Force, "Game tried to load {}.rpl from cafeLibs/ but the necessary MLC data files are not present. Using Espresso's implementation instead", moduleName);
 	if (!rplExistsInCafeLibs || isBlacklisted)
 		newDependency->rplHLEModule = RPLLoader_GetHLECafeOSModule(moduleName);
 	s_rplDependencyList.push_back(newDependency);

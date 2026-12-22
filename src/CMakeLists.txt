@@ -96,7 +96,7 @@ endif()
 if(WIN32)
 	target_sources(CemuBin PRIVATE
 	resource/cemu.rc
-	../dist/windows/cemu.manifest
+	../dist/windows/Espresso.manifest
 	)
 endif()
 
@@ -119,11 +119,11 @@ if (MACOS_BUNDLE)
 	target_sources(CemuBin PRIVATE "${RESOURCE_FILES}")
 
 	set(MACOSX_BUNDLE_ICON_FILE "cemu.icns")
-	set(MACOSX_BUNDLE_GUI_IDENTIFIER "info.cemu.Cemu")
-	set(MACOSX_BUNDLE_BUNDLE_NAME "Cemu")
+	set(MACOSX_BUNDLE_GUI_IDENTIFIER "info.espresso.Espresso")
+	set(MACOSX_BUNDLE_BUNDLE_NAME "Espresso")
 	set(MACOSX_BUNDLE_SHORT_VERSION_STRING "${EMULATOR_VERSION_MAJOR}.${EMULATOR_VERSION_MINOR}.${EMULATOR_VERSION_PATCH}")
 	set(MACOSX_BUNDLE_BUNDLE_VERSION "${EMULATOR_VERSION_MAJOR}.${EMULATOR_VERSION_MINOR}.${EMULATOR_VERSION_PATCH}")
-	set(MACOSX_BUNDLE_COPYRIGHT "Copyright © ${CURRENT_YEAR} Cemu Project")
+	set(MACOSX_BUNDLE_COPYRIGHT "Copyright © ${CURRENT_YEAR} Cemu Project and Espresso contributors")
 
 	set(MACOSX_BUNDLE_CATEGORY "public.app-category.games")
  	set(MACOSX_MINIMUM_SYSTEM_VERSION "13.4")
@@ -134,7 +134,7 @@ if (MACOS_BUNDLE)
 		RESOURCE "${RESOURCE_FILES}"
 	)
 
-	set(FOLDERS gameProfiles resources)
+	set(FOLDERS resources) # bin/gameProfiles is reference material and is not packaged
 	foreach(folder ${FOLDERS})
 		add_custom_command (TARGET CemuBin POST_BUILD
 			COMMAND ${CMAKE_COMMAND} ARGS -E copy_directory "${CMAKE_SOURCE_DIR}/bin/${folder}" "$<TARGET_BUNDLE_DIR:CemuBin>/Contents/SharedSupport/${folder}")

@@ -90,11 +90,11 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "FileDescription", "Cemu Wii U emulator"
-            VALUE "InternalName", "Cemu"
-            VALUE "LegalCopyright", "Team Cemu"
-            VALUE "OriginalFilename", "Cemu.exe"
-            VALUE "ProductName", "Cemu"
+            VALUE "FileDescription", "Espresso Wii U emulator"
+            VALUE "InternalName", "Espresso"
+            VALUE "LegalCopyright", "Team Cemu and Espresso contributors"
+            VALUE "OriginalFilename", "espresso.exe"
+            VALUE "ProductName", "Espresso"
         	VALUE "ProductVersion", xstr(EMULATOR_VERSION_MAJOR) "." xstr(EMULATOR_VERSION_MINOR) "." xstr(EMULATOR_VERSION_PATCH) EMULATOR_VERSION_SUFFIX "\0"
         END
     END
