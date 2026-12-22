@@ -157,6 +157,7 @@ target_link_libraries(CemuWxGui PRIVATE
   CemuComponents
   pugixml::pugixml
   CemuCafe
+  imguiImpl # the in-game menu (GameMenu/) draws with ImGui
   PUBLIC
   CURL::libcurl
 )
