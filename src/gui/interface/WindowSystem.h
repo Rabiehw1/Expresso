@@ -23,6 +23,14 @@ namespace WindowSystem
 		RCONTROL,
 		TAB,
 		ESCAPE,
+		// the game menu's keyboard controls
+		UP,
+		DOWN,
+		LEFT,
+		RIGHT,
+		RETURN,
+		PAGEUP,
+		PAGEDOWN,
 	};
 
 	struct WindowInfo

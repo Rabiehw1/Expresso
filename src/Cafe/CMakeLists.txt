@@ -2,6 +2,10 @@ add_library(CemuCafe
   Account/Account.cpp
   Account/AccountError.h
   Account/Account.h
+  Arcadia/Arcadia.cpp
+  Arcadia/Arcadia.h
+  Arcadia/GamePause.cpp
+  Arcadia/GamePause.h
   CafeSystem.cpp
   CafeSystem.h
   Filesystem/fsc.cpp

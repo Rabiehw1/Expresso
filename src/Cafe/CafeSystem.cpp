@@ -1,4 +1,5 @@
 #include "Cafe/OS/common/OSCommon.h"
+#include "Cafe/Arcadia/GamePause.h"
 #include "WindowSystem.h"
 #include "Cafe/GameProfile/GameProfile.h"
 #include "Cafe/HW/Espresso/Interpreter/PPCInterpreterInternal.h"
@@ -220,11 +221,7 @@ void InfoLog_TitleLoaded()
 	// log shader cache name
 	cemuLog_log(LogType::Force, "Shader cache file: shaderCache/transferable/{:016x}.bin", titleId);
 	// game profile info
-	std::string gameProfilePath;
-	if(g_current_game_profile->IsDefaultProfile())
-		gameProfilePath = fmt::format("gameProfiles/default/{:016x}.ini", titleId);
-	else
-		gameProfilePath = fmt::format("gameProfiles/{:016x}.ini", titleId);
+	std::string gameProfilePath = fmt::format("gameProfiles/{:016x}.ini", titleId);
 	cemuLog_log(LogType::Force, "gameprofile path: {}", g_current_game_profile->IsLoaded() ? gameProfilePath : std::string(" (not present)"));
 	// rpx hash of updated game
 	cemuLog_log(LogType::Force, "RPX hash (updated): {:08x}", currentUpdatedApplicationHash);
@@ -1123,6 +1120,7 @@ namespace CafeSystem
 
 	void ShutdownTitle()
 	{
+		GamePause::Resume(); // the cores must be running to stop
 		if(!sSystemRunning)
 			return;
 		coreinit::OSSchedulerEnd();

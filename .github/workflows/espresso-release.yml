@@ -134,7 +134,7 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "espresso --list-settings exited with $($p.ExitCode)" }
           $rows = Get-Content catalogue.json -Raw | ConvertFrom-Json
           if ($rows.Count -lt 60) { throw "Only $($rows.Count) settings in the catalogue" }
-          foreach ($want in 'content.fullscreen', 'content/Graphic.api', 'content/Audio.TVVolume', 'content.GamePadScreen') {
+          foreach ($want in 'content.fullscreen', 'content/Graphic.api', 'content/Audio.TVVolume', 'content/Graphic.GamePadScreen') {
             if (-not ($rows | Where-Object { "$($_.section).$($_.key)" -eq $want })) { throw "$want is missing from the catalogue" }
           }
           Write-Host "$($rows.Count) settings"

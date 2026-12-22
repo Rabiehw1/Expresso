@@ -75,6 +75,9 @@ public:
 	const std::vector<std::shared_ptr<ControllerBase>>& get_controllers() const { return m_controllers; }
 
 	bool is_mapping_down(uint64 mapping) const;
+	// the same without the game menu's input hold, for the menu itself
+	bool is_mapping_down_raw(uint64 mapping) const;
+	float get_axis_value_raw(uint64 mapping) const;
 	std::string get_mapping_name(uint64 mapping) const;
 	std::shared_ptr<ControllerBase> get_mapping_controller(uint64 mapping) const;
 	void delete_mapping(uint64 mapping);

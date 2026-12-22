@@ -324,8 +324,11 @@ bool LatteTC_IsTextureDataOverwritten(LatteTexture* texture)
 	return true;
 }
 
+void LatteRenderTarget_forgetPresentedTexture(LatteTexture* texture);
+
 void LatteTexture_Delete(LatteTexture* texture)
 {
+	LatteRenderTarget_forgetPresentedTexture(texture); // the game menu shows the last picture again while paused
 	LatteTC_UnregisterTexture(texture);
 	LatteMRT::NotifyTextureDeletion(texture);
 	LatteTextureReadback_NotifyTextureDeletion(texture);

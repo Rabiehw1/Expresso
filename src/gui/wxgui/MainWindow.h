@@ -66,6 +66,7 @@ public:
 	void RestoreSettingsAfterGameExited();
 
 	bool FileLoad(const fs::path launchPath, wxLaunchGameEvent::INITIATED_BY initiatedBy);
+	void ReportLaunchFailure(wxString message, const fs::path& launchPath);
 
 	[[nodiscard]] bool IsGameLaunched() const { return m_game_launched; }
 

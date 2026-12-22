@@ -96,6 +96,14 @@ enum UpscalingFilter
 	kNearestNeighborFilter,
 };
 
+// where the GamePad picture is shown in the game window (Video tab of the game menu)
+enum GamePadScreen
+{
+	kGamePadScreenHidden = 0,
+	kGamePadScreenBeside = 1, // beside the TV picture
+	kGamePadScreenSwap = 2, // in place of the TV picture
+};
+
 enum FullscreenScaling
 {
 	kKeepAspectRatio,
@@ -485,6 +493,7 @@ struct CemuConfig
 	ConfigValue<sint32> upscale_filter{kBicubicFilter};
 	ConfigValue<sint32> downscale_filter{kLinearFilter};
 	ConfigValue<sint32> fullscreen_scaling{kKeepAspectRatio};
+	ConfigValue<sint32> gamepad_screen{kGamePadScreenHidden};
 
 	// audio
 	sint32 audio_api = 0;

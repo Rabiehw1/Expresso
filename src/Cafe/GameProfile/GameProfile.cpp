@@ -182,17 +182,13 @@ bool GameProfile::Load(uint64_t title_id)
 {
 	auto gameProfilePath = ActiveSettings::GetConfigPath("gameProfiles/{:016x}.ini", title_id);
 
+	// Only the player's own settings for a game are loaded. The profiles in bin/gameProfiles/default are kept
+	// in the source as reference and are neither loaded nor packaged, so each game shows the fault that needs
+	// a fix for every game.
 	std::optional<std::vector<uint8>> profileContents = FileStream::LoadIntoMemory(gameProfilePath);
 	if (!profileContents)
-	{
-		gameProfilePath = ActiveSettings::GetDataPath("gameProfiles/default/{:016x}.ini", title_id);
-		profileContents = FileStream::LoadIntoMemory(gameProfilePath);
-		if (!profileContents)
-			return false;
-		m_is_default = true;
-	}
-	else
-		m_is_default = false;
+		return false;
+	m_is_default = false;
 
 	m_is_loaded = true;
 	// most official gameprofiles start with "# gamename"

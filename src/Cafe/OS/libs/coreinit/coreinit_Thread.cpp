@@ -1,4 +1,5 @@
 #include "Cafe/OS/common/OSCommon.h"
+#include "Cafe/Arcadia/GamePause.h"
 #include "Cafe/HW/Espresso/PPCCallback.h"
 #include "Cafe/OS/RPL/rpl.h"
 #include "Cafe/OS/libs/coreinit/coreinit_Thread.h"
@@ -1218,6 +1219,8 @@ namespace coreinit
 		__OSUnlockScheduler();
 		while (true)
 		{
+			// the game menu pauses the console here, between guest threads, with the scheduler unlocked
+			GamePause::WaitWhilePaused();
 			if (!g_coreRunQueueThreadCount[coreIndex].isZero()) // avoid hammering the lock on the main core if there is no runable thread
 			{
 				__OSLockScheduler();
@@ -1281,7 +1284,8 @@ namespace coreinit
 
 		// find next thread to run
 		// for main thread we force switching to the idle loop since it calls __OSCheckSystemEvents()
-		if(isMainThread)
+		// while the game menu has the console paused every core goes to its idle loop, which waits there
+		if(isMainThread || GamePause::IsPaused())
 			Fiber::Switch(*g_idleLoopFiber[t_assignedCoreIndex]);
 		else if (OSThread_t* nextThread = __OSGetNextRunableThread(coreIndex))
 		{

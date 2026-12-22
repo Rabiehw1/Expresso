@@ -1,5 +1,6 @@
 #include "CemuLogging.h"
 #include "Common/precompiled.h"
+#include "Cafe/Arcadia/Arcadia.h"
 #include "util/helpers/helpers.h"
 #include "config/CemuConfig.h"
 #include "config/ActiveSettings.h"
@@ -154,7 +155,8 @@ void cemuLog_thread()
 
 fs::path cemuLog_GetLogFilePath()
 {
-    return ActiveSettings::GetUserDataPath("log.txt");
+	// espresso.log in the -logs_path folder (or the user data folder), the previous one kept as espresso.prev.log
+	return fs::path(Arcadia::PrepareLogFile());
 }
 
 void cemuLog_createLogFile(bool triggeredByCrash)

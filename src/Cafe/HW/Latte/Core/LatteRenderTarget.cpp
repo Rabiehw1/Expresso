@@ -1,4 +1,5 @@
 #include "Cafe/HW/Latte/ISA/RegDefines.h"
+#include "GameMenuHook.h"
 
 #include "Cafe/HW/Latte/Core/Latte.h"
 #include "Cafe/HW/Latte/Core/LatteDraw.h"
@@ -653,7 +654,7 @@ bool LatteMRT::UpdateCurrentFBO()
 	}
 	if (sLatteRenderTargetState.currentEffectiveSize.width == 0)
 	{
-		debug_printf("Render target effective size is 0. May indicate a bug in Cemu or invalid color/depth buffers\n");
+		debug_printf("Render target effective size is 0. May indicate a bug in Espresso or invalid color/depth buffers\n");
 		return false;
 	}
 	return true;
@@ -890,8 +891,47 @@ void LatteRenderTarget_getScreenImageArea(sint32* x, sint32* y, sint32* width, s
 		*fullHeight = h;
 }
 
+// Part of the window a picture is drawn into, for the GamePad shown beside the TV picture
+struct BackbufferRegion
+{
+	bool use = false;
+	float left = 0.0f, right = 1.0f; // fractions of the window width
+	bool clear = true;
+};
+
+// the pictures last drawn into each window, shown again with the game menu over them while the game is paused
+static LatteTextureView* s_lastPresentedView[2]{};
+static BackbufferRegion s_lastPresentedRegion[2]{};
+static LatteTextureView* s_lastBesideDRCView = nullptr;
+
+void LatteRenderTarget_forgetPresentedTexture(LatteTexture* texture)
+{
+	for (auto& view : s_lastPresentedView)
+		if (view && view->baseTexture == texture)
+			view = nullptr;
+	if (s_lastBesideDRCView && s_lastBesideDRCView->baseTexture == texture)
+		s_lastBesideDRCView = nullptr;
+}
+
+static void LatteRenderTarget_copyToBackbufferEx(LatteTextureView* textureView, bool isPadView, const BackbufferRegion& region, bool drawOverlay);
+
 void LatteRenderTarget_copyToBackbuffer(LatteTextureView* textureView, bool isPadView)
 {
+	LatteRenderTarget_copyToBackbufferEx(textureView, isPadView, BackbufferRegion{}, true);
+}
+
+static void LatteRenderTarget_copyToBackbufferEx(LatteTextureView* textureView, bool isPadView, const BackbufferRegion& region, bool drawOverlay)
+{
+	if (!region.use || !isPadView)
+	{
+		if (region.use && region.left > 0.0f)
+			s_lastBesideDRCView = textureView;
+		else
+		{
+			s_lastPresentedView[isPadView ? 1 : 0] = textureView;
+			s_lastPresentedRegion[isPadView ? 1 : 0] = region;
+		}
+	}
 	// make sure texture is updated to latest data in cache
 	LatteTexture_UpdateDataToLatest(textureView->baseTexture);
 	// mark source texture as still in use
@@ -911,6 +951,27 @@ void LatteRenderTarget_copyToBackbuffer(LatteTextureView* textureView, bool isPa
 	bool clearBackground = false;
 	if (imageWidth != fullscreenWidth || imageHeight != fullscreenHeight)
 		clearBackground = true;
+
+	if (region.use)
+	{
+		// fit the picture into its part of the window, keeping its shape
+		// NEEDS PROPER TESTING with games that draw the TV and GamePad pictures
+		const sint32 boxX = (sint32)(region.left * fullscreenWidth);
+		const sint32 boxW = std::max<sint32>(1, (sint32)(region.right * fullscreenWidth) - boxX);
+		const sint32 boxH = std::max<sint32>(1, fullscreenHeight);
+		sint32 w = boxW;
+		sint32 h = effectiveHeight * boxW / std::max(effectiveWidth, 1);
+		if (h > boxH)
+		{
+			h = boxH;
+			w = effectiveWidth * boxH / std::max(effectiveHeight, 1);
+		}
+		imageX = boxX + (boxW - w) / 2;
+		imageY = (boxH - h) / 2;
+		imageWidth = w;
+		imageHeight = h;
+		clearBackground = region.clear;
+	}
 
 	const bool renderUpsideDown = ActiveSettings::RenderUpsideDownEnabled();
 	// force disable bicubic scaling if output resolution is equal/smaller than input resolution
@@ -991,12 +1052,40 @@ void LatteRenderTarget_copyToBackbuffer(LatteTextureView* textureView, bool isPa
 	cemu_assert(shader);
 	g_renderer->DrawBackbufferQuad(textureView, shader, filter==LatteTextureView::MagFilter::kLinear, imageX, imageY, imageWidth, imageHeight, isPadView, clearBackground);
 	g_renderer->HandleScreenshotRequest(textureView, isPadView);
+	if (!drawOverlay)
+		return;
 	if (!g_renderer->ImguiBegin(!isPadView))
 		return;
 	swkbd_render(!isPadView);
 	nn::erreula::render(!isPadView);
 	LatteOverlay_render(isPadView);
+	GameMenu::Render(isPadView);
 	g_renderer->ImguiEnd();
+}
+
+// Draws the last pictures again with the game menu over them. Called by the GPU thread while the game
+// is paused and sends no frames.
+void LatteRenderTarget_representPausedFrame()
+{
+	bool swapTV = false, swapDRC = false;
+	if (s_lastPresentedView[0])
+	{
+		const bool beside = s_lastPresentedRegion[0].use && s_lastBesideDRCView;
+		LatteRenderTarget_copyToBackbufferEx(s_lastPresentedView[0], false, s_lastPresentedRegion[0], !beside);
+		if (beside)
+		{
+			BackbufferRegion right{true, s_lastPresentedRegion[0].right, 1.0f, false};
+			LatteRenderTarget_copyToBackbufferEx(s_lastBesideDRCView, false, right, true);
+		}
+		swapTV = true;
+	}
+	if (s_lastPresentedView[1] && g_renderer->IsPadWindowActive())
+	{
+		LatteRenderTarget_copyToBackbufferEx(s_lastPresentedView[1], true, BackbufferRegion{}, true);
+		swapDRC = true;
+	}
+	if (swapTV || swapDRC)
+		g_renderer->SwapBuffers(swapTV, swapDRC);
 }
 
 void LatteRenderTarget_itHLECopyColorBufferToScanBuffer(MPTR colorBufferPtr, uint32 colorBufferWidth, uint32 colorBufferHeight, uint32 colorBufferSliceIndex, uint32 colorBufferFormat, uint32 colorBufferPitch, Latte::E_HWTILEMODE colorBufferTilemode, uint32 colorBufferSwizzle, uint32 renderTarget)
@@ -1032,7 +1121,21 @@ void LatteRenderTarget_itHLECopyColorBufferToScanBuffer(MPTR colorBufferPtr, uin
 		isDRCPrimary = !isDRCPrimary;
 	togglePressedLast = togglePressed;
 
-	bool showDRC = swkbd_hasKeyboardInputHook() == false && (isDRCPrimary ^ altScreenRequested);
+	// the GamePad screen setting (Video tab): hidden, beside the TV picture, or in place of it
+	const sint32 gamepadScreen = GetConfig().gamepad_screen.GetValue();
+	if (gamepadScreen == kGamePadScreenBeside && !g_renderer->IsPadWindowActive() && swkbd_hasKeyboardInputHook() == false)
+	{
+		// TV picture on the left two thirds, GamePad picture on the right third; the game menu is drawn with the GamePad
+		constexpr float split = 2.0f / 3.0f;
+		if (renderTarget & RENDER_TARGET_TV)
+			LatteRenderTarget_copyToBackbufferEx(texView, false, BackbufferRegion{true, 0.0f, split, true}, false);
+		if (renderTarget & RENDER_TARGET_DRC)
+			LatteRenderTarget_copyToBackbufferEx(texView, false, BackbufferRegion{true, split, 1.0f, false}, true);
+		return;
+	}
+	const bool primaryIsDRC = isDRCPrimary ^ (gamepadScreen == kGamePadScreenSwap);
+
+	bool showDRC = swkbd_hasKeyboardInputHook() == false && (primaryIsDRC ^ altScreenRequested);
 
 	if ((renderTarget & RENDER_TARGET_DRC) && g_renderer->IsPadWindowActive())
 		LatteRenderTarget_copyToBackbuffer(texView, true);

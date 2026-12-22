@@ -1,4 +1,5 @@
 #include "input/emulated/EmulatedController.h"
+#include "GameMenuHook.h"
 
 #include "input/api/Controller.h"
 
@@ -263,6 +264,14 @@ void EmulatedController::clear_controllers()
 
 float EmulatedController::get_axis_value(uint64 mapping) const
 {
+	// while the game menu holds the input, the game sees the sticks at rest
+	if (GameMenu::BlocksGameInput())
+		return 0;
+	return get_axis_value_raw(mapping);
+}
+
+float EmulatedController::get_axis_value_raw(uint64 mapping) const
+{
 	std::shared_lock lock(m_mutex);
 	const auto it = m_mappings.find(mapping);
 	if (it != m_mappings.cend())
@@ -276,6 +285,14 @@ float EmulatedController::get_axis_value(uint64 mapping) const
 }
 
 bool EmulatedController::is_mapping_down(uint64 mapping) const
+{
+	// while the game menu holds the input, the game sees every button released
+	if (GameMenu::BlocksGameInput())
+		return false;
+	return is_mapping_down_raw(mapping);
+}
+
+bool EmulatedController::is_mapping_down_raw(uint64 mapping) const
 {
 	std::shared_lock lock(m_mutex);
 	const auto it = m_mappings.find(mapping);

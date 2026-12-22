@@ -234,6 +234,13 @@ bool WindowSystem::IsKeyDown(PlatformKeyCodes platformKey)
 	case PlatformKeyCodes::ESCAPE:
 		key = VK_ESCAPE;
 		break;
+	case PlatformKeyCodes::UP: key = VK_UP; break;
+	case PlatformKeyCodes::DOWN: key = VK_DOWN; break;
+	case PlatformKeyCodes::LEFT: key = VK_LEFT; break;
+	case PlatformKeyCodes::RIGHT: key = VK_RIGHT; break;
+	case PlatformKeyCodes::RETURN: key = VK_RETURN; break;
+	case PlatformKeyCodes::PAGEUP: key = VK_PRIOR; break;
+	case PlatformKeyCodes::PAGEDOWN: key = VK_NEXT; break;
 #elif BOOST_OS_LINUX || BOOST_OS_BSD
 	case PlatformKeyCodes::LCONTROL:
 		key = GDK_KEY_Control_L;
@@ -247,6 +254,13 @@ bool WindowSystem::IsKeyDown(PlatformKeyCodes platformKey)
 	case PlatformKeyCodes::ESCAPE:
 		key = GDK_KEY_Escape;
 		break;
+	case PlatformKeyCodes::UP: key = GDK_KEY_Up; break;
+	case PlatformKeyCodes::DOWN: key = GDK_KEY_Down; break;
+	case PlatformKeyCodes::LEFT: key = GDK_KEY_Left; break;
+	case PlatformKeyCodes::RIGHT: key = GDK_KEY_Right; break;
+	case PlatformKeyCodes::RETURN: key = GDK_KEY_Return; break;
+	case PlatformKeyCodes::PAGEUP: key = GDK_KEY_Page_Up; break;
+	case PlatformKeyCodes::PAGEDOWN: key = GDK_KEY_Page_Down; break;
 #elif BOOST_OS_MACOS
 	case PlatformKeyCodes::LCONTROL:
 		key = kVK_Control;
@@ -260,6 +274,13 @@ bool WindowSystem::IsKeyDown(PlatformKeyCodes platformKey)
 	case PlatformKeyCodes::ESCAPE:
 		key = kVK_Escape;
 		break;
+	case PlatformKeyCodes::UP: key = kVK_UpArrow; break;
+	case PlatformKeyCodes::DOWN: key = kVK_DownArrow; break;
+	case PlatformKeyCodes::LEFT: key = kVK_LeftArrow; break;
+	case PlatformKeyCodes::RIGHT: key = kVK_RightArrow; break;
+	case PlatformKeyCodes::RETURN: key = kVK_Return; break;
+	case PlatformKeyCodes::PAGEUP: key = kVK_PageUp; break;
+	case PlatformKeyCodes::PAGEDOWN: key = kVK_PageDown; break;
 #endif
 	default:
 		return false;

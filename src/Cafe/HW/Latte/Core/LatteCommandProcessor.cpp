@@ -1,4 +1,5 @@
 #include "Cafe/HW/Latte/ISA/RegDefines.h"
+#include "Cafe/Arcadia/GamePause.h"
 #include "Cafe/OS/libs/gx2/GX2.h" // for write gatherer and special state. Get rid of dependency
 #include "Cafe/OS/libs/gx2/GX2_Event.h" // for notification callbacks
 #include "Cafe/HW/Latte/Renderer/Renderer.h"
@@ -28,6 +29,7 @@ typedef uint32be* LatteCMDPtr;
 #define LatteSkipCMD(_nWords) cmd += (_nWords)
 
 void LatteThread_HandleOSScreen();
+void LatteRenderTarget_representPausedFrame();
 
 void LatteThread_Exit();
 
@@ -187,6 +189,21 @@ uint32 LatteCP_readU32Deprc()
 		if (Latte_GetStopSignal())
 			LatteThread_Exit();
 
+		// while the game menu has the game paused, keep drawing the last picture with the menu over it
+		if (GamePause::IsPaused())
+		{
+			static auto s_lastPausedPresent = std::chrono::steady_clock::now();
+			const auto now = std::chrono::steady_clock::now();
+			if (now - s_lastPausedPresent >= std::chrono::milliseconds(16))
+			{
+				s_lastPausedPresent = now;
+				LatteRenderTarget_representPausedFrame();
+			}
+			LatteAsyncCommands_checkAndExecute();
+			std::this_thread::sleep_for(std::chrono::milliseconds(1));
+			performanceMonitor.gpuTime_idleTime.endMeasuring();
+			continue;
+		}
 		// still no command data available, do some other tasks
 		LatteTiming_HandleTimedVsync();
 		LatteAsyncCommands_checkAndExecute();

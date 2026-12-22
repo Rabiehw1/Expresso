@@ -10,6 +10,7 @@ struct gameProfileIntegerOption_t
 class GameProfile
 {
 	friend class GameProfileWindow;
+	friend class GameMenuProfileAccess; // the Arcadia game menu edits the same per-game settings
 
 public:
 	static const uint32 kThreadQuantumDefault = 45000;

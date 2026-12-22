@@ -1,4 +1,5 @@
 #include "config/ActiveSettings.h"
+#include "Cafe/Arcadia/Arcadia.h"
 #include "config/CemuConfig.h"
 #include "Cafe/CafeSystem.h"
 #include "Cafe/OS/libs/coreinit/coreinit_Thread.h"
@@ -14,6 +15,7 @@ bool CrashLog_Create()
         return false; // only create one crashlog
     crashLogCreated = true;
     cemuLog_createLogFile(true);
+    Arcadia::EndSession("crashed", "Espresso stopped unexpectedly. The details are in espresso.log.");
     CrashLog_SetOutputChannels(true, true);
     return true;
 }

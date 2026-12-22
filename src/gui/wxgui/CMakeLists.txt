@@ -4,6 +4,10 @@ add_library(CemuWxGui STATIC
   CemuApp.h
   ChecksumTool.cpp
   ChecksumTool.h
+  GameMenu/arcadia_tv.h
+  GameMenu/GameMenu.cpp
+  GameMenu/GameMenuSettings.cpp
+  GameMenu/GameMenuSettings.h
   components/TextList.cpp
   components/TextList.h
   components/wxDownloadManagerList.cpp

@@ -1,4 +1,5 @@
 #include "LaunchSettings.h"
+#include "Cafe/Arcadia/Arcadia.h"
 
 #include "util/helpers/helpers.h"
 #include "Cafe/Account/Account.h"
@@ -58,12 +59,15 @@ std::optional<int> LaunchSettings::HandleCommandline(const std::vector<std::wstr
 	po::options_description desc{ "Launch options" };
 	desc.add_options()
 		("help,h", "This help screen")
-		("version,v", "Displays the version of Cemu")
+		("version,v", "Displays the version of Espresso")
 #if !BOOST_OS_WINDOWS
 		("verbose", "Log to stdout")
 #endif
 
 		("game,g", po::wvalue<std::wstring>(), "Path of game to launch")
+		("config_path", po::wvalue<std::wstring>(), "Folder for settings, saves, keys and caches (Arcadia's data folder)")
+		("logs_path", po::wvalue<std::wstring>(), "Folder for espresso.log and last-session.json")
+		("list-settings", "Print the game menu's settings catalogue as JSON and exit")
 		("title-id,t", po::value<std::string>(), "Title ID of the title to be launched (overridden by --game)")
 		("mlc,m", po::wvalue<std::wstring>(), "Custom mlc folder location")
 
@@ -78,7 +82,7 @@ std::optional<int> LaunchSettings::HandleCommandline(const std::vector<std::wstr
 
 		("force-interpreter", po::value<bool>()->implicit_value(true), "Force interpreter CPU emulation, disables recompiler. Useful for debugging purposes where you want to get accurate memory accesses and stack traces.")
 		("force-multicore-interpreter", po::value<bool>()->implicit_value(true), "Force multi-core interpreter CPU emulation, disables recompiler. Only useful for getting stack traces, but slightly faster than the single-core interpreter mode.")
-		("enable-gdbstub", po::value<bool>()->implicit_value(true), "Enable GDB stub to debug executables inside Cemu using an external debugger")
+		("enable-gdbstub", po::value<bool>()->implicit_value(true), "Enable GDB stub to debug executables inside Espresso using an external debugger")
 		("open-debugger", po::value<bool>()->implicit_value(true), "Open the PPC debugger window on startup");
 
 	po::options_description hidden{ "Hidden options" };
@@ -135,6 +139,24 @@ std::optional<int> LaunchSettings::HandleCommandline(const std::vector<std::wstr
 
 		if (vm.count("verbose"))
 			s_verbose = true;
+
+		if (vm.count("list-settings"))
+		{
+			requireConsole(); // keeps a redirected standard output as it is
+			return Arcadia::PrintSettingsCatalogue() ? 0 : 1;
+		}
+
+		auto trimmedPath = [](std::wstring tmp)
+		{
+			// same workaround as below for parameters given as -name=value
+			if (tmp.size() > 0 && tmp.front() == '=')
+				tmp.erase(tmp.begin() + 0);
+			return tmp;
+		};
+		if (vm.count("config_path"))
+			Arcadia::SetDataPath(trimmedPath(vm["config_path"].as<std::wstring>()));
+		if (vm.count("logs_path"))
+			Arcadia::SetLogsPath(trimmedPath(vm["logs_path"].as<std::wstring>()));
 
 		if (vm.count("game"))
 		{

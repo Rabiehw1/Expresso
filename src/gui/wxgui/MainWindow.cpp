@@ -1,4 +1,7 @@
 #include "MainWindow.h"
+#include "Cafe/Arcadia/Arcadia.h"
+#include "Cemu/ncrypto/PlayerKeys.h"
+#include "GameMenuHook.h"
 
 // subwindows
 #include "TitleManager.h"
@@ -485,6 +488,24 @@ bool MainWindow::InstallUpdate(const fs::path& metaFilePath)
 	return false;
 }
 
+// Shows why a game could not start. For an encrypted game the message names the missing key, never its value.
+// The reason is recorded in last-session.json, and a game Arcadia started returns to the library afterwards.
+void MainWindow::ReportLaunchFailure(wxString message, const fs::path& launchPath)
+{
+	const auto ext = boost::algorithm::to_lower_copy(_pathToUtf8(launchPath.extension()));
+	std::error_code ec;
+	const bool encryptedFormat = ext == ".wud" || ext == ".wux" || fs::exists(launchPath / "title.tmd", ec) || fs::exists(launchPath.parent_path() / "title.tmd", ec);
+	if (encryptedFormat && !PlayerKeys::Has("common_key"))
+	{
+		message.append("\n\n");
+		message.append(formatWxString(_("This game is encrypted and the Wii U common key is missing. Add your own key as common_key to {} and start the game again. Decrypted games (.wua files and extracted folders) need no keys."), PlayerKeys::FilePathUtf8()));
+	}
+	Arcadia::FailSession(message.utf8_string());
+	wxMessageBox(message, _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
+	if (Arcadia::IsStartedByArcadia())
+		Close(true);
+}
+
 bool MainWindow::FileLoad(const fs::path launchPath, wxLaunchGameEvent::INITIATED_BY initiatedBy)
 {
 	TitleInfo launchTitle{ launchPath };
@@ -497,27 +518,28 @@ bool MainWindow::FileLoad(const fs::path launchPath, wxLaunchGameEvent::INITIATE
 		if (!CafeTitleList::FindBaseTitleId(launchTitle.GetAppTitleId(), baseTitleId))
 		{
 			wxString t = _("Unable to launch game because the base files were not found.");
-			wxMessageBox(t, _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
+			ReportLaunchFailure(t, launchPath);
 			return false;
 		}
 		CafeSystem::PREPARE_STATUS_CODE r = CafeSystem::PrepareForegroundTitle(baseTitleId);
 		if (r == CafeSystem::PREPARE_STATUS_CODE::INVALID_RPX)
 		{
 			cemu_assert_debug(false);
+			ReportLaunchFailure(_("The game's executable is not valid."), launchPath);
 			return false;
 		}
 		else if (r == CafeSystem::PREPARE_STATUS_CODE::UNABLE_TO_MOUNT)
 		{
 			wxString t = _("Unable to mount title.\nMake sure the configured game paths are still valid and refresh the game list.\n\nFile which failed to load:\n");
 			t.append(wxHelper::FromPath(launchPath));
-			wxMessageBox(t, _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
+			ReportLaunchFailure(t, launchPath);
 			return false;
 		}
 		else if (r != CafeSystem::PREPARE_STATUS_CODE::SUCCESS)
 		{
 			wxString t = _("Failed to launch game.");
 			t.append(wxHelper::FromPath(launchPath));
-			wxMessageBox(t, _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
+			ReportLaunchFailure(t, launchPath);
 			return false;
 		}
 	}
@@ -534,7 +556,7 @@ bool MainWindow::FileLoad(const fs::path launchPath, wxLaunchGameEvent::INITIATE
 				cemu_assert_debug(false); // todo
 				wxString t = _("Failed to launch executable. Path: ");
 				t.append(wxHelper::FromPath(launchPath));
-				wxMessageBox(t, _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
+				ReportLaunchFailure(t, launchPath);
 				return false;
 			}
 		}
@@ -542,7 +564,7 @@ bool MainWindow::FileLoad(const fs::path launchPath, wxLaunchGameEvent::INITIATE
 		{
 			wxString t = _("Unable to launch title.\nMake sure the configured game paths are still valid and refresh the game list.\n\nPath which failed to load:\n");
 			t.append(wxHelper::FromPath(launchPath));
-			wxMessageBox(t, _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
+			ReportLaunchFailure(t, launchPath);
 			return false;
 		}
 		else
@@ -552,14 +574,14 @@ bool MainWindow::FileLoad(const fs::path launchPath, wxLaunchGameEvent::INITIATE
 			if(launchTitle.GetInvalidReason() == TitleInfo::InvalidReason::NO_DISC_KEY)
 			{
 				t.append("\n\n");
-				t.append(_("Could not decrypt title. Make sure that keys.txt contains the correct disc key for this title."));
+				t.append(_("Could not decrypt the game. This game is encrypted, so it needs your own disc key for it in keys.txt in the user data folder."));
 			}
 			if(launchTitle.GetInvalidReason() == TitleInfo::InvalidReason::NO_TITLE_TIK)
 			{
 				t.append("\n\n");
 				t.append(_("Could not decrypt title because title.tik is missing."));
 			}
-			wxMessageBox(t, _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
+			ReportLaunchFailure(t, launchPath);
 			return false;
 		}
 	}
@@ -579,6 +601,7 @@ bool MainWindow::FileLoad(const fs::path launchPath, wxLaunchGameEvent::INITIATE
 	m_memorySearcherMenuItem->Enable(true);
 
 	m_launched_game_name = CafeSystem::GetForegroundTitleName();
+	Arcadia::BeginSession(m_launched_game_name.empty() ? _pathToUtf8(launchPath) : m_launched_game_name);
 	if (GetConfig().disable_screensaver)
 		ScreenSaver::SetInhibit(true);
 
@@ -796,7 +819,7 @@ void MainWindow::TogglePadView()
 
 #if ( BOOST_OS_LINUX || BOOST_OS_BSD ) && HAS_WAYLAND
 		if (wxWlIsWaylandWindow(m_padView))
-			wxWlSetAppId(m_padView, "info.cemu.Cemu");
+			wxWlSetAppId(m_padView, "info.espresso.Espresso");
 #endif
 
 		m_padView->Initialize();
@@ -851,7 +874,7 @@ void MainWindow::OpenSettings()
 		SetMenuVisible(false);
 
 	if (language != config.language)
-		wxMessageBox(_("Cemu must be restarted to apply the selected UI language."), _("Information"), wxOK | wxCENTRE, this); // TODO: change language to newly selected one
+		wxMessageBox(_("Espresso must be restarted to apply the selected UI language."), _("Information"), wxOK | wxCENTRE, this); // TODO: change language to newly selected one
 }
 
 void MainWindow::OnOptionsInput(wxCommandEvent& event)
@@ -1435,6 +1458,16 @@ void MainWindow::OnKeyUp(wxKeyEvent& event)
 	if (swkbd_hasKeyboardInputHook())
 		return;
 
+	// during a game, Escape opens the game menu (and backs out of it) instead of leaving full screen
+	if (CafeSystem::IsTitleRunning() && event.GetKeyCode() == WXK_ESCAPE && !event.AltDown() && !event.ControlDown() && !event.ShiftDown())
+	{
+		GameMenu::OnEscapePressed();
+		return;
+	}
+	// keyboard hotkeys wait while the game menu is open
+	if (GameMenu::IsOpen())
+		return;
+
 	HotkeySettings::CaptureInput(event);
 }
 
@@ -1461,6 +1494,8 @@ void MainWindow::OnKeyDown(wxKeyEvent& event)
 
 void MainWindow::OnChar(wxKeyEvent& event)
 {
+	if (event.GetUnicodeKey() != WXK_NONE && GameMenu::OnCharInput((uint32)event.GetUnicodeKey()))
+		return;
 	if (swkbd_hasKeyboardInputHook())
 		swkbd_keyInput(event.GetUnicodeKey());
 
@@ -1841,7 +1876,7 @@ class CemuAboutDialog : public wxDialog
 {
 public:
 	CemuAboutDialog(wxWindow* parent = NULL)
-		: wxDialog(NULL, wxID_ANY, _("About Cemu"), wxDefaultPosition, wxSize(500, 700))
+		: wxDialog(NULL, wxID_ANY, _("About Espresso"), wxDefaultPosition, wxSize(500, 700))
 	{
 		Create(parent);
 	}
@@ -1873,16 +1908,19 @@ public:
 
 	void AddHeaderInfo(wxWindow* parent, wxSizer* sizer)
 	{
-		auto versionString = formatWxString(_("Cemu\nVersion {0}\nCompiled on {1}\nOriginal authors: {2}"), BUILD_VERSION_STRING, BUILD_DATE, "Exzap, Petergov");
+		auto versionString = formatWxString(_("Espresso\nVersion {0}\nCompiled on {1}"), BUILD_VERSION_STRING, BUILD_DATE);
 
 		sizer->Add(new wxStaticText(parent, wxID_ANY, versionString), wxSizerFlags().Border(wxALL, 3).Border(wxTOP, 10));
-		sizer->Add(new wxHyperlinkCtrl(parent, wxID_ANY, "https://cemu.info", "https://cemu.info", wxDefaultPosition, wxDefaultSize, (wxHL_CONTEXTMENU|wxNO_BORDER|wxHL_ALIGN_LEFT)), wxSizerFlags().Expand().Border(wxTOP | wxBOTTOM, 3));
+		sizer->Add(new wxHyperlinkCtrl(parent, wxID_ANY, "https://github.com/rabiehw1/expresso", "https://github.com/rabiehw1/expresso", wxDefaultPosition, wxDefaultSize, (wxHL_CONTEXTMENU|wxNO_BORDER|wxHL_ALIGN_LEFT)), wxSizerFlags().Expand().Border(wxTOP | wxBOTTOM, 3));
+		// credit for the emulator Espresso is built from
+		sizer->Add(new wxStaticText(parent, wxID_ANY, _("Espresso is built from Cemu, by Exzap, Petergov and the Cemu contributors,\nunder the Mozilla Public License 2.0. The source of every change is published.")), wxSizerFlags().Border(wxTOP, 3));
+		sizer->Add(new wxHyperlinkCtrl(parent, wxID_ANY, "https://github.com/cemu-project/Cemu", "https://github.com/cemu-project/Cemu", wxDefaultPosition, wxDefaultSize, (wxHL_CONTEXTMENU|wxNO_BORDER|wxHL_ALIGN_LEFT)), wxSizerFlags().Expand().Border(wxTOP | wxBOTTOM, 3));
 
 		sizer->AddSpacer(3);
 		sizer->Add(new wxStaticLine(parent), wxSizerFlags().Expand().Border(wxRIGHT, 4));
 		sizer->AddSpacer(5);
 
-		wxString extraInfo(_("Cemu is a Wii U emulator.\n\nWii and Wii U are trademarks of Nintendo.\nCemu is not affiliated with Nintendo."));
+		wxString extraInfo(_("Espresso is a Wii U emulator.\n\nWii and Wii U are trademarks of Nintendo.\nEspresso is not affiliated with Nintendo or the Cemu project."));
 		sizer->Add(new wxStaticText(parent, wxID_ANY, extraInfo), wxSizerFlags());
 	}
 
@@ -1992,7 +2030,7 @@ public:
 		{
 			wxSizer* lineSizer = new wxBoxSizer(wxHORIZONTAL);
 			lineSizer->Add(new wxStaticText(parent, wxID_ANY, "Modified ih264 from Android project ("));
-			lineSizer->Add(new wxHyperlinkCtrl(parent, wxID_ANY, "Source", "https://cemu.info/oss/ih264d.zip", wxDefaultPosition, wxDefaultSize, (wxHL_CONTEXTMENU|wxNO_BORDER|wxHL_ALIGN_LEFT)));
+			lineSizer->Add(new wxHyperlinkCtrl(parent, wxID_ANY, "Source", "https://github.com/rabiehw1/expresso/tree/main/dependencies/ih264d", wxDefaultPosition, wxDefaultSize, (wxHL_CONTEXTMENU|wxNO_BORDER|wxHL_ALIGN_LEFT)));
 			lineSizer->Add(new wxStaticText(parent, wxID_ANY, " "));
 			wxHyperlinkCtrl* noticeLink = new wxHyperlinkCtrl(parent, wxID_ANY, "NOTICE", "", wxDefaultPosition, wxDefaultSize, (wxHL_CONTEXTMENU|wxNO_BORDER|wxHL_ALIGN_LEFT));
 			noticeLink->Bind(wxEVT_LEFT_DOWN, [](wxMouseEvent& event)
@@ -2140,7 +2178,7 @@ void MainWindow::RecreateMenu()
 #endif
 	}
 
-	m_fileMenu->Append(MAINFRAME_MENU_ID_FILE_OPEN_CEMU_FOLDER, _("Open Cemu folder"));
+	m_fileMenu->Append(MAINFRAME_MENU_ID_FILE_OPEN_CEMU_FOLDER, _("Open Espresso folder"));
 	m_fileMenu->Append(MAINFRAME_MENU_ID_FILE_OPEN_MLC_FOLDER, _("Open MLC folder"));
 	m_fileMenu->Append(MAINFRAME_MENU_ID_FILE_OPEN_SHADERCACHE_FOLDER, _("Open &shader cache folder"));
 	m_fileMenu->AppendSeparator();
@@ -2331,7 +2369,7 @@ void MainWindow::RecreateMenu()
 	m_menuBar->Append(debugMenu, _("&Debug"));
 	// help menu
 	wxMenu* helpMenu = new wxMenu();
-	helpMenu->Append(MAINFRAME_MENU_ID_HELP_ABOUT, _("&About Cemu"));
+	helpMenu->Append(MAINFRAME_MENU_ID_HELP_ABOUT, _("&About Espresso"));
 
 	m_menuBar->Append(helpMenu, _("&Help"));
 

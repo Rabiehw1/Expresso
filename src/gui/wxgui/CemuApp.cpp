@@ -1,4 +1,5 @@
 #include "wxgui/CemuApp.h"
+#include "Cafe/Arcadia/Arcadia.h"
 #include "wxCemuConfig.h"
 #include "wxgui/MainWindow.h"
 #include "wxgui/wxgui.h"
@@ -86,6 +87,15 @@ fs::path GetAppDataRoamingPath()
 }
 #endif
 
+// -config_path (Arcadia's data folder) holds the settings, saves, keys and caches together
+static void ApplyArcadiaDataPath(bool& isPortable, fs::path& userDataPath, fs::path& configPath, fs::path& cachePath)
+{
+	if (!Arcadia::HasDataPath())
+		return;
+	isPortable = true;
+	userDataPath = configPath = cachePath = fs::path(Arcadia::GetDataPath());
+}
+
 #if BOOST_OS_WINDOWS
 void CemuApp::DeterminePaths(std::set<fs::path>& failedWriteAccess) // for Windows
 {
@@ -105,7 +115,7 @@ void CemuApp::DeterminePaths(std::set<fs::path>& failedWriteAccess) // for Windo
 	else
 #endif
 	{
-		fs::path roamingPath = GetAppDataRoamingPath() / "Cemu";
+		fs::path roamingPath = GetAppDataRoamingPath() / "Espresso";
 		user_data_path = config_path = cache_path = roamingPath;
 	}
 	// on Windows Cemu used to be portable by default prior to 2.0-89
@@ -119,6 +129,7 @@ void CemuApp::DeterminePaths(std::set<fs::path>& failedWriteAccess) // for Windo
 			user_data_path = config_path = cache_path = exePath.parent_path();
 		}
 	}
+	ApplyArcadiaDataPath(isPortable, user_data_path, config_path, cache_path);
 	ActiveSettings::SetPaths(isPortable, exePath, user_data_path, config_path, cache_path, data_path, failedWriteAccess);
 }
 #endif
@@ -150,7 +161,7 @@ void CemuApp::DeterminePaths(std::set<fs::path>& failedWriteAccess) // for Linux
 	else
 #endif
 	{
-		SetAppName("Cemu");
+		SetAppName("Espresso");
 		wxString appName = GetAppName();
 		standardPaths.SetFileLayout(wxStandardPaths::FileLayout::FileLayout_XDG);
 		auto getEnvDir = [&](const wxString& varName, const wxString& defaultValue)
@@ -167,6 +178,7 @@ void CemuApp::DeterminePaths(std::set<fs::path>& failedWriteAccess) // for Linux
 		cache_path = standardPaths.GetUserDir(wxStandardPaths::Dir::Dir_Cache).ToStdString();
 		cache_path /= appName.ToStdString();
 	}
+	ApplyArcadiaDataPath(isPortable, user_data_path, config_path, cache_path);
 	ActiveSettings::SetPaths(isPortable, exePath, user_data_path, config_path, cache_path, data_path, failedWriteAccess);
 }
 #endif
@@ -192,13 +204,14 @@ void CemuApp::DeterminePaths(std::set<fs::path>& failedWriteAccess) // for MacOS
 	else
 #endif
 	{
-		SetAppName("Cemu");
+		SetAppName("Espresso");
 		wxString appName = GetAppName();
 		user_data_path = config_path = standardPaths.GetUserDataDir().ToStdString();
 		data_path = standardPaths.GetDataDir().ToStdString();
 		cache_path = standardPaths.GetUserDir(wxStandardPaths::Dir::Dir_Cache).ToStdString();
 		cache_path /= appName.ToStdString();
 	}
+	ApplyArcadiaDataPath(isPortable, user_data_path, config_path, cache_path);
 	ActiveSettings::SetPaths(isPortable, exePath, user_data_path, config_path, cache_path, data_path, failedWriteAccess);
 }
 #endif
@@ -213,10 +226,10 @@ void CemuApp::InitializeNewMLCOrFail(fs::path mlc)
 	if(ActiveSettings::IsCommandLineMlcPath() || ActiveSettings::IsCustomMlcPath())
 	{
 		// tell user that the custom path is not writable
-		wxMessageBox(formatWxString(_("Cemu failed to write to the custom mlc directory.\nThe path is:\n{}"), wxHelper::FromPath(mlc)), _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
+		wxMessageBox(formatWxString(_("Espresso failed to write to the custom mlc directory.\nThe path is:\n{}"), wxHelper::FromPath(mlc)), _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
 		exit(0);
 	}
-	wxMessageBox(formatWxString(_("Cemu failed to write to the mlc directory.\nThe path is:\n{}"), wxHelper::FromPath(mlc)), _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
+	wxMessageBox(formatWxString(_("Espresso failed to write to the mlc directory.\nThe path is:\n{}"), wxHelper::FromPath(mlc)), _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
 	exit(0);
 }
 
@@ -231,11 +244,11 @@ void CemuApp::InitializeExistingMLCOrFail(fs::path mlc)
 		// if it's a command line path then just quit. Otherwise ask if user wants to reset the path
 		if(ActiveSettings::IsCommandLineMlcPath())
 		{
-			wxMessageBox(formatWxString(_("Cemu failed to write to the custom mlc directory.\nThe path is:\n{}"), wxHelper::FromPath(mlc)), _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
+			wxMessageBox(formatWxString(_("Espresso failed to write to the custom mlc directory.\nThe path is:\n{}"), wxHelper::FromPath(mlc)), _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
 			exit(0);
 		}
 		// ask user if they want to reset the path
-		const wxString message = formatWxString(_("Cemu failed to write to the custom mlc directory.\n\nThe path is:\n{}\n\nCemu cannot start without a valid mlc path. Do you want to reset the path? You can later change it again in the General Settings."),
+		const wxString message = formatWxString(_("Espresso failed to write to the custom mlc directory.\n\nThe path is:\n{}\n\nCemu cannot start without a valid mlc path. Do you want to reset the path? You can later change it again in the General Settings."),
 												_pathToUtf8(mlc));
 		wxMessageDialog dialog(nullptr, message, _("Error"), wxCENTRE | wxYES_NO | wxICON_WARNING);
 		dialog.SetYesNoLabels(_("Reset path"), _("Exit"));
@@ -251,7 +264,7 @@ void CemuApp::InitializeExistingMLCOrFail(fs::path mlc)
 	else
 	{
 		// default path is not writeable. Just let the user know and quit. Unsure if it would be a good idea to ask the user to choose an alternative path instead
-		wxMessageBox(formatWxString(_("Cemu failed to write to the default mlc directory.\nThe path is:\n{}"), wxHelper::FromPath(mlc)), _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
+		wxMessageBox(formatWxString(_("Espresso failed to write to the default mlc directory.\nThe path is:\n{}"), wxHelper::FromPath(mlc)), _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
 		exit(0);
 	}
 }
@@ -311,7 +324,7 @@ bool CemuApp::OnInit()
 
 	for (auto&& path : failedWriteAccess)
 	{
-		wxMessageBox(formatWxString(_("Cemu can't write to {}!"), wxHelper::FromPath(path)),
+		wxMessageBox(formatWxString(_("Espresso can't write to {}!"), wxHelper::FromPath(path)),
 					 _("Warning"), wxOK | wxCENTRE | wxICON_EXCLAMATION, nullptr);
 	}
 
@@ -382,7 +395,7 @@ bool CemuApp::OnInit()
 
 #if ( BOOST_OS_LINUX || BOOST_OS_BSD ) && HAS_WAYLAND
 	if (wxWlIsWaylandWindow(m_mainFrame))
-		wxWlSetAppId(m_mainFrame, "info.cemu.Cemu");
+		wxWlSetAppId(m_mainFrame, "info.espresso.Espresso");
 #endif
 
 	return true;
@@ -400,6 +413,7 @@ int CemuApp::OnExit()
 	}
 #endif
 	wxApp::OnExit();
+	Arcadia::EndSession("exited");
 	wxTheClipboard->Flush();
 	InputManager::instance().Shutdown();
 	int retValue = 0;
