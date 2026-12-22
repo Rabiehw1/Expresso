@@ -1,6 +1,6 @@
 # Docs - https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-githubs-form-schema
 name: Bug Report
-description: Report an issue with Cemu emulator
+description: Report a problem with Espresso
 title: "Enter a title for the bug report here"
 labels: bug
 body:
@@ -11,12 +11,11 @@ body:
         ## Important: Read First
         
         If you discovered a bug you can report it here. Please make sure of the following first:
-        - That you are using the latest version of Cemu
-        - Only report something if you are sure it's a bug and not any technical issue on your end. For troubleshooting help see the [links page](https://github.com/cemu-project/Cemu#links)
-        - Problems specific to a single game should be reported on the [compatibility wiki](https://wiki.cemu.info/wiki/Main_Page) instead
-        - Verify that your problem isn't already mentioned on the [issue tracker](https://github.com/cemu-project/Cemu/issues)
+        - That you are using the latest release of Espresso
+        - That the problem isn't already on the [issue tracker](https://github.com/Rabiehw1/Expresso/issues)
+        - That the game is your own dump. Espresso ships no keys, firmware or games, and issues asking for them are closed.
         
-        Additionally, be aware that graphic packs can also causes issues. There is a separate issue tracker for graphic pack bugs over at the [graphic pack repository](https://github.com/cemu-project/cemu_graphic_packs)
+        Graphic packs can also cause problems, so say which ones were on.
   - type: textarea
     id: current_behavior
     attributes:
@@ -64,6 +63,6 @@ body:
     attributes:
       label: "Logs (Optional)"
       description: |
-        "Attach `log.txt` from your Cemu folder (*File > Open Cemu folder*)".
+        "Attach `espresso.log` and `espresso.prev.log` from Arcadia's logs folder for Wii U, or from the Espresso folder (*File > Open Espresso folder*) when Espresso runs on its own."
     validations:
       required: false

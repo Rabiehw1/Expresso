@@ -10,7 +10,7 @@
 #include <type_traits>
 
 // Every line that starts with S_ is one setting, and tools/list_settings.py reads these lines to build
-// resources/settings-catalogue.json. Keep one setting per line. The arguments are, in order:
+// bin/resources/settings-catalogue.json. Keep one setting per line. The arguments are, in order:
 //   tab, group, XML section, XML key, default, [choices or bounds], title, help, when it applies, the stored value
 // Settings that need a list built at run time (controllers, accounts, audio devices, graphic packs, keys,
 // per-game settings, hotkeys, log types and storage paths) are added by the game menu itself.

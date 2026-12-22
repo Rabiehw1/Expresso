@@ -916,7 +916,7 @@ wxPanel* GeneralSettings2::AddAccountPage(wxNotebook* notebook)
 
 		box_sizer->Add(row, 1, wxEXPAND, 5);
 
-		auto* tutorial_link = new wxHyperlinkCtrl(box, wxID_ANY, _("Online play tutorial"), "https://github.com/rabiehw1/expresso#online-play");
+		auto* tutorial_link = new wxHyperlinkCtrl(box, wxID_ANY, _("Online play tutorial"), "https://github.com/Rabiehw1/Expresso#online-play");
 		box_sizer->Add(tutorial_link, 0, wxALL, 5);
 
 

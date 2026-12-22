@@ -9,7 +9,7 @@
 // The settings registry behind the game menu's Settings panel. Each entry is one value in settings.xml,
 // with its stable section/key, label, help, group, kind, choices, bounds, default and when a change
 // applies. tools/list_settings.py reads the S_* lines in GameMenuSettings.cpp to build
-// resources/settings-catalogue.json, which Arcadia copies and `espresso --list-settings` prints.
+// bin/resources/settings-catalogue.json, which Arcadia copies and `espresso --list-settings` prints.
 namespace GameMenuSettings
 {
 	enum class Kind

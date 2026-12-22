@@ -1911,7 +1911,7 @@ public:
 		auto versionString = formatWxString(_("Espresso\nVersion {0}\nCompiled on {1}"), BUILD_VERSION_STRING, BUILD_DATE);
 
 		sizer->Add(new wxStaticText(parent, wxID_ANY, versionString), wxSizerFlags().Border(wxALL, 3).Border(wxTOP, 10));
-		sizer->Add(new wxHyperlinkCtrl(parent, wxID_ANY, "https://github.com/rabiehw1/expresso", "https://github.com/rabiehw1/expresso", wxDefaultPosition, wxDefaultSize, (wxHL_CONTEXTMENU|wxNO_BORDER|wxHL_ALIGN_LEFT)), wxSizerFlags().Expand().Border(wxTOP | wxBOTTOM, 3));
+		sizer->Add(new wxHyperlinkCtrl(parent, wxID_ANY, "https://github.com/Rabiehw1/Expresso", "https://github.com/Rabiehw1/Expresso", wxDefaultPosition, wxDefaultSize, (wxHL_CONTEXTMENU|wxNO_BORDER|wxHL_ALIGN_LEFT)), wxSizerFlags().Expand().Border(wxTOP | wxBOTTOM, 3));
 		// credit for the emulator Espresso is built from
 		sizer->Add(new wxStaticText(parent, wxID_ANY, _("Espresso is built from Cemu, by Exzap, Petergov and the Cemu contributors,\nunder the Mozilla Public License 2.0. The source of every change is published.")), wxSizerFlags().Border(wxTOP, 3));
 		sizer->Add(new wxHyperlinkCtrl(parent, wxID_ANY, "https://github.com/cemu-project/Cemu", "https://github.com/cemu-project/Cemu", wxDefaultPosition, wxDefaultSize, (wxHL_CONTEXTMENU|wxNO_BORDER|wxHL_ALIGN_LEFT)), wxSizerFlags().Expand().Border(wxTOP | wxBOTTOM, 3));
@@ -2030,7 +2030,7 @@ public:
 		{
 			wxSizer* lineSizer = new wxBoxSizer(wxHORIZONTAL);
 			lineSizer->Add(new wxStaticText(parent, wxID_ANY, "Modified ih264 from Android project ("));
-			lineSizer->Add(new wxHyperlinkCtrl(parent, wxID_ANY, "Source", "https://github.com/rabiehw1/expresso/tree/main/dependencies/ih264d", wxDefaultPosition, wxDefaultSize, (wxHL_CONTEXTMENU|wxNO_BORDER|wxHL_ALIGN_LEFT)));
+			lineSizer->Add(new wxHyperlinkCtrl(parent, wxID_ANY, "Source", "https://github.com/Rabiehw1/Expresso/tree/main/dependencies/ih264d", wxDefaultPosition, wxDefaultSize, (wxHL_CONTEXTMENU|wxNO_BORDER|wxHL_ALIGN_LEFT)));
 			lineSizer->Add(new wxStaticText(parent, wxID_ANY, " "));
 			wxHyperlinkCtrl* noticeLink = new wxHyperlinkCtrl(parent, wxID_ANY, "NOTICE", "", wxDefaultPosition, wxDefaultSize, (wxHL_CONTEXTMENU|wxNO_BORDER|wxHL_ALIGN_LEFT));
 			noticeLink->Bind(wxEVT_LEFT_DOWN, [](wxMouseEvent& event)

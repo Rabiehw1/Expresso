@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Espresso contributors
 # SPDX-License-Identifier: MPL-2.0
-"""Builds resources/settings-catalogue.json from the game menu's settings registry.
+"""Builds bin/resources/settings-catalogue.json from the game menu's settings registry.
 
 Each S_* line in src/gui/wxgui/GameMenu/GameMenuSettings.cpp is one setting. Arcadia copies the
 catalogue (as assets/wiiu-settings.json) and `espresso --list-settings` prints it.
@@ -16,7 +16,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = os.path.join(ROOT, 'src', 'gui', 'wxgui', 'GameMenu', 'GameMenuSettings.cpp')
-OUTPUT = os.path.join(ROOT, 'resources', 'settings-catalogue.json')
+OUTPUT = os.path.join(ROOT, 'bin', 'resources', 'settings-catalogue.json')
 
 KINDS = {'S_BOOL': 'bool', 'S_ENUM': 'enum', 'S_INT': 'integer', 'S_FLOAT': 'float', 'S_TEXT': 'string'}
 APPLY = {
@@ -138,7 +138,7 @@ def main():
         except FileNotFoundError:
             current = ''
         if current != text:
-            print('resources/settings-catalogue.json is out of date: run python3 tools/list_settings.py')
+            print('bin/resources/settings-catalogue.json is out of date: run python3 tools/list_settings.py')
             return 1
         print(f'{len(rows)} settings, catalogue up to date')
         return 0

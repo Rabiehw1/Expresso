@@ -127,6 +127,7 @@ jobs:
       # Espresso prints its settings catalogue with no game and no window; Arcadia copies it.
       - name: Start-up test on Windows
         shell: pwsh
+        timeout-minutes: 5
         run: |
           $ErrorActionPreference = 'Stop'
           if (-not (Test-Path bin/espresso.exe)) { throw 'bin/espresso.exe is missing' }
@@ -138,7 +139,7 @@ jobs:
             if (-not ($rows | Where-Object { "$($_.section).$($_.key)" -eq $want })) { throw "$want is missing from the catalogue" }
           }
           Write-Host "$($rows.Count) settings"
-          $expected = Get-Content resources/settings-catalogue.json -Raw | ConvertFrom-Json
+          $expected = Get-Content bin/resources/settings-catalogue.json -Raw | ConvertFrom-Json
           if ($expected.Count -ne $rows.Count) { throw "The packaged catalogue has $($expected.Count) settings, the program $($rows.Count)" }
 
       - name: Package
@@ -152,10 +153,22 @@ jobs:
           Copy-Item bin/espresso.exe $dir
           # resources only: the game profiles in bin/gameProfiles are reference material and are not shipped
           Copy-Item -Recurse bin/resources "$dir/resources"
-          Copy-Item resources/settings-catalogue.json "$dir/resources/settings-catalogue.json"
           Copy-Item LICENSE.txt "$dir/LICENSE.txt"
           Copy-Item README.md "$dir/README.md"
           Copy-Item -Recurse licences "$dir/licences"
+          # the licences of the libraries built into espresso.exe
+          $libs = "$dir/licences/libraries"
+          New-Item -ItemType Directory -Path $libs | Out-Null
+          Get-ChildItem build/vcpkg_installed/x64-windows-static/share -Directory | ForEach-Object {
+            $c = Join-Path $_.FullName 'copyright'
+            if (Test-Path $c) { Copy-Item $c "$libs/$($_.Name).txt" }
+          }
+          foreach ($dep in 'ZArchive', 'cubeb', 'imgui', 'Vulkan-Headers') {
+            $l = Get-ChildItem "dependencies/$dep" -File | Where-Object { $_.Name -match '^(LICENSE|COPYING)' } | Select-Object -First 1
+            if (-not $l) { throw "No licence file in dependencies/$dep" }
+            Copy-Item $l.FullName "$libs/$dep.txt"
+          }
+          if ((Get-ChildItem $libs).Count -lt 10) { throw 'Library licences are missing' }
           if (Test-Path "$dir/gameProfiles") { throw 'Game profiles must not be packaged' }
           Compress-Archive -Path "$dir/*" -DestinationPath "$name.zip"
           "name=$name.zip" >> $env:GITHUB_OUTPUT
