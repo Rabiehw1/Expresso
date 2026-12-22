@@ -30,6 +30,10 @@
 #include "config/ActiveSettings.h"
 #include "config/CemuConfig.h"
 #include "input/InputManager.h"
+#include "input/api/Controller.h"
+#include "input/api/ControllerProvider.h"
+#include "audio/IAudioAPI.h"
+#include "audio/IAudioInputAPI.h"
 #include "input/emulated/VPADController.h"
 #include "input/emulated/ProController.h"
 #include "input/emulated/ClassicController.h"
@@ -604,7 +608,7 @@ namespace GameMenu
 		void BuildSaves(std::vector<Row>& rows)
 		{
 			const TitleId titleId = CafeSystem::GetForegroundTitleId();
-			const fs::path savePath = SaveInfo::GetSavePath(titleId);
+			const fs::path savePath = SaveInfo(titleId).GetPath();
 			AddInfo(rows, "saves.path", "Save folder", _pathToUtf8(savePath), "The game's own saves, separate from save states.");
 			AddAction(rows, "saves.backup", "Back up saves", "Copies this game's save data into the save_backups folder, named by date and time.", [savePath, titleId] {
 				std::error_code ec;
