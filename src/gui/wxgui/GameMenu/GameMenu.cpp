@@ -14,8 +14,8 @@
 #include "wxgui/wxgui.h"
 #include "wxgui/MainWindow.h"
 #include "wxgui/wxCemuConfig.h"
-#include "GameMenuHook.h"
-#include "WindowSystem.h"
+#include "interface/GameMenuHook.h"
+#include "interface/WindowSystem.h"
 
 #include "imgui/imgui_extension.h"
 #include "Cafe/CafeSystem.h"

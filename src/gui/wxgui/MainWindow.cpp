@@ -1,7 +1,7 @@
 #include "MainWindow.h"
 #include "Cafe/Arcadia/Arcadia.h"
 #include "Cemu/ncrypto/PlayerKeys.h"
-#include "GameMenuHook.h"
+#include "interface/GameMenuHook.h"
 
 // subwindows
 #include "TitleManager.h"
